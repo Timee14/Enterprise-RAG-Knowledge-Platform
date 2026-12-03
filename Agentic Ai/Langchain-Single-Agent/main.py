@@ -1,7 +1,5 @@
 import os
 import certifi
-
-
 import requests
 
 from dotenv import load_dotenv
@@ -10,7 +8,6 @@ from langchain_openai import ChatOpenAI
 from langchain.tools import tool
 from langchain_community.tools.tavily_search import TavilySearchResults
 
-
 from langchain.agents import (
     create_react_agent,
     AgentExecutor
@@ -18,26 +15,15 @@ from langchain.agents import (
 
 from langchain import hub
 
-# ==========================================
-# LOAD ENV VARIABLES
-# ==========================================
 os.environ["SSL_CERT_FILE"] = certifi.where()
 load_dotenv()
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
-
 WEATHERSTACK_API_KEY = os.getenv("WEATHERSTACK_API_KEY")
-
-# ==========================================
-# SEARCH TOOL
-# ==========================================
 
 search_tool = TavilySearchResults(max_results=2)
 
-# ==========================================
-# WEATHER TOOL
-# ==========================================
 
 @tool
 def get_weather_data(city: str) -> str:
@@ -46,7 +32,7 @@ def get_weather_data(city: str) -> str:
     """
 
     url = (
-        f"https://api.weatherstack.com/current?"
+        f"http://api.weatherstack.com/current?"
         f"access_key={WEATHERSTACK_API_KEY}&query={city}"
     )
 
@@ -64,9 +50,6 @@ def get_weather_data(city: str) -> str:
         f"Humidity: {data['current']['humidity']}%"
     )
 
-# ==========================================
-# LLM
-# ==========================================
 
 llm = ChatOpenAI(
     model="gpt-3.5-turbo",
@@ -74,24 +57,12 @@ llm = ChatOpenAI(
     api_key=OPENAI_API_KEY
 )
 
-# ==========================================
-# PROMPT
-# ==========================================
-
 prompt = hub.pull("hwchase17/react")
-
-# ==========================================
-# TOOLS
-# ==========================================
 
 tools = [
     search_tool,
     get_weather_data
 ]
-
-# ==========================================
-# CREATE AGENT
-# ==========================================
 
 agent = create_react_agent(
     llm=llm,
@@ -99,19 +70,11 @@ agent = create_react_agent(
     prompt=prompt
 )
 
-# ==========================================
-# EXECUTOR
-# ==========================================
-
 agent_executor = AgentExecutor(
     agent=agent,
     tools=tools,
     verbose=True
 )
-
-# ==========================================
-# RUN
-# ==========================================
 
 response = agent_executor.invoke({
     "input": (

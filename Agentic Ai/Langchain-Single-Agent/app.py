@@ -14,20 +14,12 @@ from langchain import hub
 
 from langchain_community.tools.tavily_search import TavilySearchResults
 
-# ==========================================
-# LOAD ENV VARIABLES
-# ==========================================
 os.environ["SSL_CERT_FILE"] = certifi.where()
 load_dotenv()
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 WEATHERSTACK_API_KEY = os.getenv("WEATHERSTACK_API_KEY")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
-
-# ==========================================
-# STREAMLIT PAGE CONFIG
-# ==========================================
-
 
 st.set_page_config(
     page_title="Agentic AI Assistant",
@@ -38,15 +30,8 @@ st.set_page_config(
 st.title("🤖 Agentic AI Assistant")
 st.markdown("Search + Weather AI Agent using LangChain")
 
-# ==========================================
-# SEARCH TOOL
-# ==========================================
-
 search_tool = TavilySearchResults(max_results=2)
 
-# ==========================================
-# WEATHER TOOL
-# ==========================================
 
 @tool
 def get_weather_data(city: str) -> str:
@@ -74,44 +59,24 @@ def get_weather_data(city: str) -> str:
     )
 
 
-# ==========================================
-# LLM
-# ==========================================
-
 llm = ChatOpenAI(
     model="gpt-3.5-turbo",
     temperature=0,
     api_key=OPENAI_API_KEY
 )
 
-# ==========================================
-# PROMPT
-# ==========================================
-
 prompt = hub.pull("hwchase17/react")
-
-# ==========================================
-# TOOLS
-# ==========================================
 
 tools = [
     search_tool,
     get_weather_data
 ]
 
-# ==========================================
-# CREATE AGENT
-# ==========================================
-
 agent = create_react_agent(
     llm=llm,
     tools=tools,
     prompt=prompt
 )
-
-# ==========================================
-# EXECUTOR
-# ==========================================
 
 agent_executor = AgentExecutor(
     agent=agent,
@@ -120,18 +85,10 @@ agent_executor = AgentExecutor(
     handle_parsing_errors=True
 )
 
-# ==========================================
-# UI INPUT
-# ==========================================
-
 user_query = st.text_input(
     "Enter your query:",
     placeholder="Example: Find the capital of India and current weather"
 )
-
-# ==========================================
-# RUN AGENT
-# ==========================================
 
 if st.button("Run Agent"):
 

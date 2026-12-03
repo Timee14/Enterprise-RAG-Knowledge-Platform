@@ -15,24 +15,19 @@ from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
-import os 
+import os
 from typing import Any
 from langgraph.types import interrupt, Command
 
 
 load_dotenv()
 
-
-# LLM 
 llm = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash",
     temperature=0.7
 )
 
-
-# Embeddings model
 embeddings = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001")
-
 
 
 def ingest_rag_document(file_path):
@@ -43,17 +38,16 @@ def ingest_rag_document(file_path):
     chunks = splitter.split_documents(docs)
     vector_store = FAISS.from_documents(chunks, embeddings)
     vector_store.save_local(DB_PATH)
-    
 
 
 def get_retriever():
     DB_PATH = "faiss_db"
     vector_store = FAISS.load_local(
-            folder_path=DB_PATH,
-            embeddings=embeddings,
-            allow_dangerous_deserialization=True
-        )
-    
+        folder_path=DB_PATH,
+        embeddings=embeddings,
+        allow_dangerous_deserialization=True
+    )
+
     retriever = vector_store.as_retriever(
         search_type="similarity",
         search_kwargs={"k": 4}
@@ -61,10 +55,6 @@ def get_retriever():
 
     return retriever
 
-
-
-
-# rag tool
 
 @tool
 def rag_tool(query: str) -> str:
@@ -99,10 +89,6 @@ def rag_tool(query: str) -> str:
     return "\n\n".join(formatted_documents)
 
 
-
-
-# Tools
-
 search_tool = TavilySearch(
     max_results=5,
     topic="general",
@@ -135,18 +121,15 @@ def calculator(expression: str) -> str:
         return f"Calculation error: {str(e)}"
 
 
-
-
 @tool
 def get_stock_price(symbol: str) -> dict:
     """
-    Fetch latest stock price for a given symbol (e.g. 'AAPL', 'TSLA') 
+    Fetch latest stock price for a given symbol (e.g. 'AAPL', 'TSLA')
     using Alpha Vantage with API key in the URL.
     """
     url = f"https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol={symbol}&apikey=9MZO2JUBR7IFNTOI"
     r = requests.get(url)
     return r.json()
-
 
 
 @tool
@@ -158,7 +141,6 @@ def purchase_stock(symbol: str, quantity: int) -> dict:
     Before confirming the purchase, this tool will interrupt
     and wait for a human decision ("yes" / anything else).
     """
-    # This pauses the graph and returns control to the caller
     decision = interrupt(f"Approve buying {quantity} shares of {symbol}? (yes/no)")
 
     if isinstance(decision, str) and decision.lower() == "yes":
@@ -168,7 +150,7 @@ def purchase_stock(symbol: str, quantity: int) -> dict:
             "symbol": symbol,
             "quantity": quantity,
         }
-    
+
     else:
         return {
             "status": "cancelled",
@@ -176,8 +158,6 @@ def purchase_stock(symbol: str, quantity: int) -> dict:
             "symbol": symbol,
             "quantity": quantity,
         }
-
-
 
 
 @tool
@@ -202,7 +182,6 @@ def get_current_weather(location: str) -> str:
         )
 
     try:
-        # Step 1: Convert the location name into latitude and longitude
         geocoding_url = "https://api.openweathermap.org/geo/1.0/direct"
 
         geocoding_params = {
@@ -229,7 +208,6 @@ def get_current_weather(location: str) -> str:
         country = locations[0].get("country", "")
         state = locations[0].get("state", "")
 
-        # Step 2: Get current weather using latitude and longitude
         weather_url = "https://api.openweathermap.org/data/2.5/weather"
 
         weather_params = {
@@ -299,26 +277,18 @@ def get_current_weather(location: str) -> str:
 
     except (KeyError, TypeError, ValueError) as error:
         return f"Unexpected weather API response: {error}"
-    
 
 
-# Make tool list
-tools = [search_tool,calculator, get_stock_price,get_current_weather, rag_tool, purchase_stock]
+tools = [search_tool, calculator, get_stock_price, get_current_weather, rag_tool, purchase_stock]
 
-# Make the LLM tool-aware
 llm_with_tools = llm.bind_tools(tools)
 
 
-
-
-# State
 class ChatState(TypedDict):
 
     messages: Annotated[list[BaseMessage], add_messages]
 
 
-
-# Nodes 1
 def chat_node(state: ChatState):
     """LLM node that can answer directly or call an appropriate tool."""
 
@@ -354,36 +324,23 @@ def chat_node(state: ChatState):
     return {"messages": [response]}
 
 
-
-
-# Nodes 2 - tool node
 tool_node = ToolNode(tools)
 
-
-
-# Checkpointer
 conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
 checkpoint = SqliteSaver(conn)
 
-
-
-# graph
 graph = StateGraph(ChatState)
 
-# add nodes
 graph.add_node('chat_node', chat_node)
 graph.add_node('tools', tool_node)
 
-#add edges
 graph.add_edge(START, 'chat_node')
-graph.add_conditional_edges("chat_node",tools_condition)
+graph.add_conditional_edges("chat_node", tools_condition)
 graph.add_edge('tools', 'chat_node')
 
 chatbot = graph.compile(checkpointer=checkpoint)
 
 
-
-# Helper functions for Streamlit frontend
 def get_all_threads():
     all_threads = set()
     for ckpt in checkpoint.list(None):
@@ -392,16 +349,10 @@ def get_all_threads():
     return list(all_threads)
 
 
-
-
-# -------------------
-# Simple usage example (CLI with HITL)
-# -------------------
 if __name__ == "__main__":
     print("🤖 Agentic Chatbot CLI\n")
     print("Type 'exit' to quit.\n")
-    
-    # Use a fixed thread_id so the conversation is persisted in memory
+
     thread_id = "demo-thread"
 
     while True:
@@ -410,31 +361,25 @@ if __name__ == "__main__":
             print("Goodbye!")
             break
 
-        # Build initial state for this turn
         state = {"messages": [HumanMessage(content=user_input)]}
 
-        # Run the graph (may hit an interrupt)
         result = chatbot.invoke(
             state,
             config={"configurable": {"thread_id": thread_id}},
         )
 
-        # Check for HITL interrupt from purchase_stock
         interrupts = result.get("__interrupt__", [])
 
         if interrupts:
-            # Our interrupt payload is the string we passed to interrupt(...)
             prompt_to_human = interrupts[0].value
             print(f"HITL: {prompt_to_human}")
             decision = input("Your decision: ").strip().lower()
 
-            # Resume graph with the human decision ("yes" / "no" / whatever)
             result = chatbot.invoke(
                 Command(resume=decision),
                 config={"configurable": {"thread_id": thread_id}},
             )
 
-        # Get the latest message from the assistant
         messages = result["messages"]
         last_msg = messages[-1]
         print(f"Bot: {last_msg.content}\n")

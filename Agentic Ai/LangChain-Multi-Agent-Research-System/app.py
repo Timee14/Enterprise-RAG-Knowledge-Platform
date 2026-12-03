@@ -2,7 +2,6 @@ import streamlit as st
 import time
 from src.agents.agents import build_search_agent, build_reader_agent, writer_chain, critic_chain
 
-# ── Page config ──────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Multi-Agent Research Assistant",
     page_icon="🔬",
@@ -10,7 +9,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ── Custom CSS ────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap');
@@ -307,7 +305,6 @@ details summary {
 """, unsafe_allow_html=True)
 
 
-# ── Helper: render a step card ────────────────────────────────────────────────
 def step_card(num: str, title: str, state: str, desc: str = ""):
     status_map = {
         "waiting": ("WAITING", "status-waiting"),
@@ -330,13 +327,11 @@ def step_card(num: str, title: str, state: str, desc: str = ""):
     """, unsafe_allow_html=True)
 
 
-# ── Session state init ────────────────────────────────────────────────────────
 for key in ("results", "running", "done"):
     if key not in st.session_state:
         st.session_state[key] = {} if key == "results" else False
 
 
-# ── Hero ──────────────────────────────────────────────────────────────────────
 st.markdown("""
 <div class="hero">
     <div class="hero-eyebrow">Multi-Agent AI System</div>
@@ -351,7 +346,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ── Layout: input left, pipeline right ───────────────────────────────────────
 col_input, col_spacer, col_pipeline = st.columns([5, 0.5, 4])
 
 with col_input:
@@ -372,7 +366,6 @@ with col_input:
 
     st.markdown('</div>', unsafe_allow_html=True)
 
-    # Example chips
     st.markdown("""
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem;">
         <span style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#7f93ad;letter-spacing:0.1em;">
@@ -460,7 +453,6 @@ with col_pipeline:
     )
 
 
-# ── Run pipeline ──────────────────────────────────────────────────────────────
 if run_btn:
 
     if not topic.strip():
@@ -478,7 +470,6 @@ if st.session_state.running and not st.session_state.done:
     results = {}
     topic_val = st.session_state.topic_input
 
-    # ── Step 1: Search ──
     with st.spinner("🔍 Search Agent is working…"):
 
         search_agent = build_search_agent()
@@ -493,7 +484,6 @@ if st.session_state.running and not st.session_state.done:
         results["search"] = sr["messages"][-1].content
         st.session_state.results = dict(results)
 
-    # ── Step 2: Reader ──
     with st.spinner("📄 Reader Agent is scraping top resources…"):
 
         reader_agent = build_reader_agent()
@@ -510,7 +500,6 @@ if st.session_state.running and not st.session_state.done:
         results["reader"] = rr["messages"][-1].content
         st.session_state.results = dict(results)
 
-    # ── Step 3: Writer ──
     with st.spinner("✍️ Writer is drafting the report…"):
 
         research_combined = (
@@ -525,7 +514,6 @@ if st.session_state.running and not st.session_state.done:
 
         st.session_state.results = dict(results)
 
-    # ── Step 4: Critic ──
     with st.spinner("🧐 Critic is reviewing the report…"):
 
         results["critic"] = critic_chain.invoke({
@@ -540,7 +528,6 @@ if st.session_state.running and not st.session_state.done:
     st.rerun()
 
 
-# ── Results display ───────────────────────────────────────────────────────────
 r = st.session_state.results
 
 if r:
@@ -552,7 +539,6 @@ if r:
         unsafe_allow_html=True
     )
 
-    # Raw outputs
     if "search" in r:
         with st.expander("🔍 Search Results (raw)", expanded=False):
 
@@ -589,7 +575,6 @@ if r:
                 unsafe_allow_html=True
             )
 
-    # Final report
     if "writer" in r:
 
         st.markdown("""
@@ -603,7 +588,6 @@ if r:
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-        # Download button
         st.download_button(
             label="⬇ Download Report (.md)",
             data=r["writer"],
@@ -611,7 +595,6 @@ if r:
             mime="text/markdown",
         )
 
-    # Critic feedback
     if "critic" in r:
 
         st.markdown("""
@@ -626,7 +609,6 @@ if r:
         st.markdown("</div>", unsafe_allow_html=True)
 
 
-# ── Footer ────────────────────────────────────────────────────────────────────
 st.markdown("""
 <div class="notice">
     ResearchAgent · Powered by LangChain multi-agent pipeline · Built with Streamlit

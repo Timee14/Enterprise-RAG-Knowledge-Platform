@@ -11,37 +11,23 @@ from langchain_tavily import TavilySearch
 from langchain_core.tools import tool
 import math
 import requests
-import os 
+import os
 from typing import Any
 
 
-
 load_dotenv()
 
-## If you have openAI API key and want to use OpenAI models, uncomment the line below and comment the Gemini LLM initialization
-
-# llm = ChatOpenAI()
-
-# LLM 
 llm = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash",
     temperature=0.7
 )
 
-
-
 load_dotenv()
 
-
-# LLM 
 llm = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash",
     temperature=0.7
 )
-
-
-
-# Tools
 
 search_tool = TavilySearch(
     max_results=5,
@@ -75,18 +61,15 @@ def calculator(expression: str) -> str:
         return f"Calculation error: {str(e)}"
 
 
-
-
 @tool
 def get_stock_price(symbol: str) -> dict:
     """
-    Fetch latest stock price for a given symbol (e.g. 'AAPL', 'TSLA') 
+    Fetch latest stock price for a given symbol (e.g. 'AAPL', 'TSLA')
     using Alpha Vantage with API key in the URL.
     """
     url = f"https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol={symbol}&apikey=9MZO2JUBR7IFNTOI"
     r = requests.get(url)
     return r.json()
-
 
 
 @tool
@@ -111,7 +94,6 @@ def get_current_weather(location: str) -> str:
         )
 
     try:
-        # Step 1: Convert the location name into latitude and longitude
         geocoding_url = "https://api.openweathermap.org/geo/1.0/direct"
 
         geocoding_params = {
@@ -138,7 +120,6 @@ def get_current_weather(location: str) -> str:
         country = locations[0].get("country", "")
         state = locations[0].get("state", "")
 
-        # Step 2: Get current weather using latitude and longitude
         weather_url = "https://api.openweathermap.org/data/2.5/weather"
 
         weather_params = {
@@ -208,62 +189,41 @@ def get_current_weather(location: str) -> str:
 
     except (KeyError, TypeError, ValueError) as error:
         return f"Unexpected weather API response: {error}"
-    
 
 
-# Make tool list
-tools = [search_tool,calculator, get_stock_price,get_current_weather]
+tools = [search_tool, calculator, get_stock_price, get_current_weather]
 
-# Make the LLM tool-aware
 llm_with_tools = llm.bind_tools(tools)
 
 
-
-
-# State
 class ChatState(TypedDict):
 
     messages: Annotated[list[BaseMessage], add_messages]
 
 
-
-# Nodes 1
 def chat_node(state: ChatState):
-    #take user query from state
     messages = state['messages']
-    # send to llm
     response = llm_with_tools.invoke(messages)
-    # response store state
     return {'messages': [response]}
 
-# Nodes 2 - tool node
+
 tool_node = ToolNode(tools)
 
-
-
-# Checkpointer
 conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
 checkpoint = SqliteSaver(conn)
 
-
-
-# graph
 graph = StateGraph(ChatState)
 
-# add nodes
 graph.add_node('chat_node', chat_node)
 graph.add_node('tools', tool_node)
 
-#add edges
 graph.add_edge(START, 'chat_node')
-graph.add_conditional_edges("chat_node",tools_condition)
+graph.add_conditional_edges("chat_node", tools_condition)
 graph.add_edge('tools', 'chat_node')
 
 chatbot = graph.compile(checkpointer=checkpoint)
 
 
-
-# Helper functions for Streamlit frontend
 def get_all_threads():
     all_threads = set()
     for ckpt in checkpoint.list(None):
